@@ -7,6 +7,8 @@
         1: Record not found
 
         2: Db Error
+
+        3: Invalid reference
 */
 
 /*
@@ -53,9 +55,11 @@ as $$
 declare
     v_project_id int;
 begin 
-    if p_technologies is not null and array_length(p_technologies, 1) > 0 then
-        if (select count(id) from portfolio.technology where id = any(p_technologies) and userId = p_userId) != array_length(p_technologies, 1) then
-            outcode := 1;
+    p_technologies := array(select distinct t_id from unnest(p_technologies) as t_id);
+
+    if cardinality(p_technologies) > 0 then
+        if (select count(*) from (select id from portfolio.technology where id = any(p_technologies) and userId = p_userId for key share) t) != cardinality(p_technologies) then
+            outcode := 3;
             return;
         end if;
     end if;

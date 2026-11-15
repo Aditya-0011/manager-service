@@ -131,6 +131,8 @@ func (ps *portfolioServer) CreateProject(ctx context.Context, req *manager.Proje
 		return &manager.SimpleResponse{
 			Message: "Project created successfully",
 		}, nil
+	case 3:
+		return nil, faults.ErrInvalidReference
 	default:
 		return nil, faults.ErrInternalCreate
 	}
@@ -168,6 +170,8 @@ func (ps *portfolioServer) UpdateProject(ctx context.Context, req *manager.Proje
 		}, nil
 	case 1:
 		return nil, faults.ErrProjectNotFound
+	case 3:
+		return nil, faults.ErrInvalidReference
 	default:
 		return nil, faults.ErrInternalUpdate
 	}

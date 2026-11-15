@@ -15,11 +15,13 @@ create table if not exists portfolio.message (
     name varchar(150) not null,
     email varchar(150) not null,
     messages varchar(500)[3],
-    messages_count int
+    messages_count int,
+    createdAt timestamptz not null default now(),
+    updatedAt timestamptz not null default now()
 );
 
-create index if not exists idx_message_userId on portfolio.message(userId);
-create index if not exists idx_message_email on portfolio.message(email);
+create unique index if not exists idx_message_userId_email on portfolio.message(userId, lower(email));
+create index if not exists idx_message_userId_updatedAt on portfolio.message(userId, updatedAt desc);
 
 create or replace function portfolio.add_message(
     in p_userId int,
@@ -29,21 +31,19 @@ create or replace function portfolio.add_message(
     out outcode smallint
 )
 as $$
-declare
-    v_record int;
 begin
-    select messages_count into v_record from portfolio.message where userId = p_userId and email = p_email for update;
-    
+    insert into portfolio.message as m (userId, name, email, messages, messages_count)
+    values (p_userId, p_name, lower(p_email), array[p_message], 1)
+    on conflict (userId, lower(email)) do update
+    set messages = array_append(m.messages, excluded.messages[1]),
+        messages_count = m.messages_count + 1,
+        updatedAt = now()
+    where m.messages_count < 3;
+
     if found then
-        if (v_record + 1) <= 3 then
-            update portfolio.message set messages = array_append(messages, p_message), messages_count = messages_count + 1 where userId = p_userId and email = p_email;
-            outcode := -1;
-        else
-            outcode := 0;
-        end if;
-    else
-        insert into portfolio.message (userId, name, email, messages, messages_count) values (p_userId, p_name, p_email, array[p_message], 1);
         outcode := -1;
+    else
+        outcode := 0;
     end if;
 exception 
     when others then 

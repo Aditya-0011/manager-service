@@ -46,6 +46,7 @@ This section outlines the capabilities of the manager service.
 - Operates strictly under the `portfolio` schema of the shared `infra` database
 - Connects using the `manager_service` database role, which does **not** have direct `INSERT`, `UPDATE`, or `DELETE` permissions on tables
 - All complex writes are handled safely via strictly defined database functions
+- Contact messages are grouped per sender: one thread per portfolio owner and email (case-insensitive, stored lower-case), at most 3 messages per thread, enforced atomically by a unique index. The inbox is ordered by the latest message (`updated_at`)
 
 ## Getting started
 
@@ -56,6 +57,19 @@ This section explains how to run the manager service locally.
 - Go 1.26.4 or higher
 - PostgreSQL 18+ database instance
 - Protocol buffer compilation tools if modifying definitions
+
+### Database setup
+
+The scripts in `sql/` assume a database named `infra` and need PostgreSQL 18 (they use `uuidv7()`). Create the database, then run the scripts as the database owner in this order:
+
+```bash
+createdb infra
+for f in master user message technology project experience; do
+  psql -d infra -v ON_ERROR_STOP=1 -1 -f sql/$f.sql
+done
+```
+
+The scripts are re-runnable: tables and indexes use `if not exists`, and functions and grants are re-created. `master.sql` creates the `manager_service` role with a placeholder password, so set a real one with `alter role manager_service password '…';`. See [DEPLOYMENT.md](../../DEPLOYMENT.md) for the production steps.
 
 ### Configuration
 
@@ -87,4 +101,4 @@ air
 
 ## Deployment
 
-The service is containerized and leverages a manually triggered GitHub Actions workflow (`.github/workflows/main.yml`, `workflow_dispatch`) for builds and deployment to a remote VM using Podman.
+The service is containerized and leverages a manually triggered GitHub Actions workflow (`.github/workflows/main.yml`, `workflow_dispatch`) for builds and deployment to a remote VM using Podman. The deploy step pins the VM's SSH host key through the `VM_SSH_FINGERPRINT` repository secret (the SHA256 fingerprint of the VM host key the deploy action receives; see `DEPLOYMENT.md` step 0), next to `VM_IP`, `VM_USER` and `VM_KEY`.

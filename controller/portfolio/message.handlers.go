@@ -4,12 +4,14 @@ import (
 	"context"
 	"log/slog"
 	"manager/internal/faults"
+	"time"
 
 	"github.com/Aditya-0011/common/contracts/go/manager"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func (ps *portfolioServer) GetMessages(ctx context.Context, req *manager.SimpleRequest) (*manager.GetMessagesResponse, error) {
-	query := `select id, name, email, messages from portfolio.message where userId = $1 order by id desc`
+	query := `select id, name, email, messages, createdAt, updatedAt from portfolio.message where userId = $1 order by updatedAt desc, id desc`
 
 	rows, err := ps.pool.Query(ctx, query, req.GetUserId())
 	if err != nil {
@@ -25,12 +27,14 @@ func (ps *portfolioServer) GetMessages(ctx context.Context, req *manager.SimpleR
 
 	for rows.Next() {
 		var (
-			id       string
-			name     string
-			email    string
-			messages []string
+			id        string
+			name      string
+			email     string
+			messages  []string
+			createdAt time.Time
+			updatedAt time.Time
 		)
-		err := rows.Scan(&id, &name, &email, &messages)
+		err := rows.Scan(&id, &name, &email, &messages, &createdAt, &updatedAt)
 		if err != nil {
 			slog.LogAttrs(ctx, slog.LevelError, "error scanning rows",
 				slog.Int("userId", int(req.GetUserId())),
@@ -40,10 +44,12 @@ func (ps *portfolioServer) GetMessages(ctx context.Context, req *manager.SimpleR
 		}
 
 		resMessages = append(resMessages, &manager.Message{
-			Id:      id,
-			Name:    name,
-			Email:   email,
-			Message: messages,
+			Id:        id,
+			Name:      name,
+			Email:     email,
+			Message:   messages,
+			CreatedAt: timestamppb.New(createdAt),
+			UpdatedAt: timestamppb.New(updatedAt),
 		})
 	}
 

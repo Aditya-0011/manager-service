@@ -7,6 +7,10 @@
         1: Record not found
 
         2: Db Error
+
+        3: Invalid reference
+
+        4: Invalid positions
 */
 
 /*
@@ -94,22 +98,37 @@ declare
     v_unique_projects int[];
     v_position_ids int[];
 begin 
-    if p_technologies is not null and array_length(p_technologies, 1) > 0 then
-        if (select count(id) from portfolio.technology where id = any(p_technologies) and userId = p_userId) != array_length(p_technologies, 1) then
+    if p_positions is null or cardinality(p_positions) = 0 then
+        outcode := 4;
+        return;
+    end if;
+
+    if p_id > 0 then
+        perform 1 from portfolio.experience where id = p_id and userId = p_userId for update;
+        if not found then
             outcode := 1;
             return;
         end if;
     end if;
 
-    select array_agg(p.id) into v_position_ids from unnest(p_positions) as p where p.id > 0;
-    
-    if v_position_ids is not null and array_length(v_position_ids, 1) > 0 then
-        if p_id <= 0 then
-            outcode := 1;
+    p_technologies := array(select distinct t_id from unnest(p_technologies) as t_id);
+
+    if cardinality(p_technologies) > 0 then
+        if (select count(*) from (select id from portfolio.technology where id = any(p_technologies) and userId = p_userId for key share) t) != cardinality(p_technologies) then
+            outcode := 3;
             return;
         end if;
-        if (select count(id) from portfolio.position where id = any(v_position_ids) and experienceId = p_id) != array_length(v_position_ids, 1) then
-            outcode := 1;
+    end if;
+
+    select array_agg(distinct p.id) into v_position_ids from unnest(p_positions) as p where p.id > 0;
+    
+    if v_position_ids is not null and cardinality(v_position_ids) > 0 then
+        if p_id <= 0 then
+            outcode := 3;
+            return;
+        end if;
+        if (select count(id) from portfolio.position where id = any(v_position_ids) and experienceId = p_id) != cardinality(v_position_ids) then
+            outcode := 3;
             return;
         end if;
     end if;
@@ -117,9 +136,9 @@ begin
     select array_agg(distinct proj_id) into v_unique_projects
     from unnest(p_positions) as p, unnest(p.projects) as proj_id;
     
-    if v_unique_projects is not null and array_length(v_unique_projects, 1) > 0 then
-        if (select count(id) from portfolio.project where id = any(v_unique_projects) and userId = p_userId) != array_length(v_unique_projects, 1) then
-            outcode := 1;
+    if v_unique_projects is not null and cardinality(v_unique_projects) > 0 then
+        if (select count(*) from (select id from portfolio.project where id = any(v_unique_projects) and userId = p_userId for key share) pr) != cardinality(v_unique_projects) then
+            outcode := 3;
             return;
         end if;
     end if;
@@ -142,6 +161,11 @@ begin
                 v_parsed_end := pos."end"::date;
             end if;
             v_display_end := pos."end";
+
+            if v_parsed_end < v_parsed_start then
+                outcode := 4;
+                return;
+            end if;
         end if;
         
         if v_earliest_start is null or v_parsed_start < v_earliest_start then
@@ -238,19 +262,23 @@ begin
             update portfolio.position 
             set role = pos.role, start = pos.start, "end" = v_display_end, workDone = pos.workDone
             where id = v_position_id and experienceId = v_experience_id;
+
+            if not found then
+                raise exception 'position % not found in experience %', v_position_id, v_experience_id;
+            end if;
             
             delete from portfolio.project_position where positionId = v_position_id;
         end if;
         
         if pos.projects is not null and array_length(pos.projects, 1) > 0 then
             insert into portfolio.project_position (positionId, projectId)
-            select v_position_id, t_id from unnest(pos.projects) as t_id;
+            select distinct v_position_id, t_id from unnest(pos.projects) as t_id;
         end if;
     end loop;
     
     delete from portfolio.technology_experience where experienceId = v_experience_id;
     
-    if p_technologies is not null and array_length(p_technologies, 1) > 0 then
+    if cardinality(p_technologies) > 0 then
         insert into portfolio.technology_experience (experienceId, technologyId)
         select v_experience_id, t_id from unnest(p_technologies) as t_id;
     end if;

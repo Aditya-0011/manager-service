@@ -19,6 +19,8 @@ var (
 	ErrTechnologiesNotFound  = status.Error(codes.NotFound, "Technologies not found")
 	ErrMessagesNotFound      = status.Error(codes.NotFound, "Messages not found")
 	ErrUserNotFound          = status.Error(codes.NotFound, "User not found")
+	ErrInvalidReference      = status.Error(codes.InvalidArgument, "One or more referenced technologies, projects or positions do not exist")
+	ErrInvalidPositions      = status.Error(codes.InvalidArgument, "At least one position is required and no end date can be before its start date")
 	ErrMessageLimit          = status.Error(codes.ResourceExhausted, "You have reached the limit of messages")
 	ErrChatModelsUnavailable = status.Error(codes.Unavailable, "Could not check the model list, try again")
 	ErrChatModelNotAllowed   = status.Error(codes.InvalidArgument, "This model is not available")

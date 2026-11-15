@@ -190,6 +190,10 @@ func (ps *portfolioServer) CreateExperience(ctx context.Context, req *manager.Ex
 		return &manager.SimpleResponse{
 			Message: "Experience created successfully",
 		}, nil
+	case 3:
+		return nil, faults.ErrInvalidReference
+	case 4:
+		return nil, faults.ErrInvalidPositions
 	default:
 		return nil, faults.ErrInternalCreate
 	}
@@ -246,6 +250,10 @@ func (ps *portfolioServer) UpdateExperience(ctx context.Context, req *manager.Ex
 		}, nil
 	case 1:
 		return nil, faults.ErrExperienceNotFound
+	case 3:
+		return nil, faults.ErrInvalidReference
+	case 4:
+		return nil, faults.ErrInvalidPositions
 	default:
 		return nil, faults.ErrInternalUpdate
 	}
