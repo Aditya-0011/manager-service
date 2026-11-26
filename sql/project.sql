@@ -28,7 +28,7 @@ create table if not exists portfolio.project(
     projectUrl varchar(255),
     githubUrl varchar(255),
     featured boolean not null,
-    updatedAt timestamptz default now()
+    updatedAt timestamptz not null default now()
 );
 create index if not exists idx_project_userId on portfolio.project(userId);
 
@@ -126,7 +126,7 @@ exception
 end;
 $$ language plpgsql security definer set search_path = '';
 
-revoke insert, update, delete on table 
+revoke all on table 
     portfolio.project,
     portfolio.project_position
 from manager_service;

@@ -15,13 +15,13 @@ create table if not exists portfolio.message (
     name varchar(150) not null,
     email varchar(150) not null,
     messages varchar(500)[3],
-    messages_count int,
+    messages_count int not null default 1,
     createdAt timestamptz not null default now(),
     updatedAt timestamptz not null default now()
 );
 
 create unique index if not exists idx_message_userId_email on portfolio.message(userId, lower(email));
-create index if not exists idx_message_userId_updatedAt on portfolio.message(userId, updatedAt desc);
+create index if not exists idx_message_userId_updatedAt_id on portfolio.message(userId, updatedAt desc, id desc);
 
 create or replace function portfolio.add_message(
     in p_userId int,
@@ -33,7 +33,7 @@ create or replace function portfolio.add_message(
 as $$
 begin
     insert into portfolio.message as m (userId, name, email, messages, messages_count)
-    values (p_userId, p_name, lower(p_email), array[p_message], 1)
+    values (p_userId, p_name, lower(btrim(p_email)), array[p_message], 1)
     on conflict (userId, lower(email)) do update
     set messages = array_append(m.messages, excluded.messages[1]),
         messages_count = m.messages_count + 1,
@@ -72,7 +72,7 @@ exception
 end;
 $$ language plpgsql security definer set search_path = '';
 
-revoke insert, update, delete on table 
+revoke all on table 
     portfolio.message
 from manager_service;
 

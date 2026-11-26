@@ -2,7 +2,7 @@
 
 A highly relational, strictly-typed Headless CMS built to manage portfolio data.
 
-[![Go Version](https://img.shields.io/badge/Go-%3E%3D1.26.4-00add8?style=flat-square&logo=go)](https://golang.org/)
+[![Go Version](https://img.shields.io/badge/Go-%3E%3D1.27.4-00add8?style=flat-square&logo=go)](https://golang.org/)
 [![gRPC](https://img.shields.io/badge/gRPC-API-244c5a?style=flat-square&logo=grpc)](https://grpc.io/)
 [![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
 
@@ -39,6 +39,7 @@ This section outlines the capabilities of the manager service.
 - **High-performance API**: Concurrent gRPC server built with modern Go.
 - **Automated validation**: Real-time payload validation via a gRPC unary interceptor to reject invalid requests early.
 - **Relational integrity**: Uses PostgreSQL stored procedures to safely handle complex writes, cascading deletions, and relational upserts.
+- **User purge**: `UserDataService.PurgeUser` deletes all of a user's profile, technologies, projects, experiences, positions and messages, and `ListUserIds` feeds the Console orphan report. Both are called only by the gateway.
 - **Graceful shutdown**: Safely drains active connections and closes database pools on OS signals.
 
 ## Database security
@@ -54,7 +55,7 @@ This section explains how to run the manager service locally.
 
 ### Prerequisites
 
-- Go 1.26.4 or higher
+- Go 1.27.4 or higher
 - PostgreSQL 18+ database instance
 - Protocol buffer compilation tools if modifying definitions
 

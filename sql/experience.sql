@@ -46,7 +46,7 @@ create table if not exists portfolio.experience(
     start varchar(100) not null,
     "end" varchar(100),
     tenure varchar(100),
-    updatedAt timestamptz default now()
+    updatedAt timestamptz not null default now()
 );
 create index if not exists idx_experience_userId on portfolio.experience(userId);
 
@@ -121,6 +121,11 @@ begin
     end if;
 
     select array_agg(distinct p.id) into v_position_ids from unnest(p_positions) as p where p.id > 0;
+
+    if (select count(*) from unnest(p_positions) as p where p.id > 0) != coalesce(cardinality(v_position_ids), 0) then
+        outcode := 4;
+        return;
+    end if;
     
     if v_position_ids is not null and cardinality(v_position_ids) > 0 then
         if p_id <= 0 then
@@ -185,15 +190,15 @@ begin
         select count(distinct to_char(m, 'YYYY-MM')) into v_months
         from (
             select generate_series(
-                case when length(p.start) = 7 then (p.start || '-01')::date else p.start::date end,
-                least(
+                date_trunc('month', case when length(p.start) = 7 then (p.start || '-01')::date else p.start::date end),
+                date_trunc('month', least(
                     case 
                         when p."end" is null or p."end" = '' or p."end" ilike 'present' then current_date 
                         when length(p."end") = 7 then (p."end" || '-01')::date 
                         else p."end"::date 
                     end,
                     current_date
-                ),
+                )),
                 '1 month'::interval
             ) as m
             from unnest(p_positions) as p
@@ -253,7 +258,7 @@ begin
             v_display_end := pos."end";
         end if;
         
-        if pos.id = -1 then
+        if pos.id is null or pos.id <= 0 then
             insert into portfolio.position (experienceId, role, start, "end", workDone)
             values (v_experience_id, pos.role, pos.start, v_display_end, pos.workDone)
             returning id into v_position_id;
@@ -315,7 +320,7 @@ exception
 end;
 $$ language plpgsql security definer set search_path = '';
 
-revoke insert, update, delete on table 
+revoke all on table 
     portfolio.position,
     portfolio.experience 
 from manager_service;

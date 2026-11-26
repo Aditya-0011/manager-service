@@ -16,7 +16,7 @@ create table if not exists portfolio.technology (
     imageUrl varchar(255) not null,
     fallbackImageUrl varchar(255) not null,
     category smallint not null,
-    updatedAt timestamptz default now()
+    updatedAt timestamptz not null default now()
 );
 create index if not exists idx_technology_userId on portfolio.technology(userId);
 
@@ -88,7 +88,7 @@ exception
 end;
 $$ language plpgsql security definer set search_path = '';
 
-revoke insert, update, delete on table
+revoke all on table
     portfolio.technology, 
     portfolio.technology_project, 
     portfolio.technology_experience
