@@ -24,7 +24,7 @@ This section explains the technologies and physical layout of the service.
 
 ### Project structure
 
-- `controller/`: gRPC service implementations
+- `controller/`: gRPC service implementations (`portfolio/`, `user/`, and `userdata/` for the gateway-only purge and orphan listing)
 - `db/`: Database connection setup, pooling, and custom pg type registration
 - `internal/`: Internal models and gRPC status errors (interceptors and server setup come from `grpcx` in the contracts module)
 - `sql/`: Schema definitions, stored procedures, and role grants
@@ -74,7 +74,7 @@ The scripts are re-runnable: tables and indexes use `if not exists`, and functio
 
 ### Configuration
 
-Export these variables directly in your shell environment:
+Export these variables directly in your shell environment (see `.env.sample`; production passes the same keys with `--env-file`):
 
 | Variable | Description | Required |
 | :--- | :--- | :---: |
@@ -103,4 +103,4 @@ air
 
 ## Deployment
 
-The service is containerized and leverages a manually triggered GitHub Actions workflow (`.github/workflows/main.yml`, `workflow_dispatch`) for builds and deployment to a remote VM using Podman. The deploy step pins the VM's SSH host key through the `VM_SSH_FINGERPRINT` repository secret (the SHA256 fingerprint of the VM host key the deploy action receives; see `DEPLOYMENT.md` step 0), next to `VM_IP`, `VM_USER` and `VM_KEY`.
+The service is containerized and leverages a manually triggered GitHub Actions workflow (`.github/workflows/main.yml`, `workflow_dispatch`) for builds and deployment to a remote VM using Podman. The deploy step pins the VM's SSH host key through the `VM_SSH_FINGERPRINT` repository secret (the SHA256 fingerprint of the VM host key the deploy action receives; see `DEPLOYMENT.md` step 0), next to `VM_IP`, `VM_USER` and `VM_KEY`. The container runs with `--restart always`, so the rootless `podman-restart` user service (with linger enabled, see `DEPLOYMENT.md`) brings it back after a reboot.
