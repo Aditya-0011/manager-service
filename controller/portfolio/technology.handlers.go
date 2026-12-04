@@ -17,6 +17,7 @@ func (ps *portfolioServer) GetTechnologies(ctx context.Context, req *manager.Sim
 				imageUrl, 
 				fallbackImageUrl, 
 				category, 
+				visibility, 
 				updatedAt 
 			  from portfolio.technology 
 			  where userId = $1
@@ -42,10 +43,11 @@ func (ps *portfolioServer) GetTechnologies(ctx context.Context, req *manager.Sim
 			imageUrl         string
 			fallbackImageUrl string
 			category         int16
+			visibility       int16
 			updatedAt        time.Time
 		)
 
-		err := rows.Scan(&id, &name, &imageUrl, &fallbackImageUrl, &category, &updatedAt)
+		err := rows.Scan(&id, &name, &imageUrl, &fallbackImageUrl, &category, &visibility, &updatedAt)
 		if err != nil {
 			slog.LogAttrs(ctx, slog.LevelError, "error scanning rows",
 				slog.Int("userId", int(req.GetUserId())),
@@ -60,6 +62,7 @@ func (ps *portfolioServer) GetTechnologies(ctx context.Context, req *manager.Sim
 			ImageUrl:         imageUrl,
 			FallbackImageUrl: fallbackImageUrl,
 			Category:         manager.TechnologyCategory(category),
+			Visibility:       manager.TechnologyVisibility(visibility),
 			UpdatedAt:        timestamppb.New(updatedAt),
 		})
 	}
@@ -78,7 +81,7 @@ func (ps *portfolioServer) GetTechnologies(ctx context.Context, req *manager.Sim
 }
 
 func (ps *portfolioServer) CreateTechnology(ctx context.Context, req *manager.TechnologyCreateRequest) (*manager.SimpleResponse, error) {
-	query := `select outcode from portfolio.edit_technology($1, $2, $3, $4, $5, $6)`
+	query := `select outcode from portfolio.edit_technology($1, $2, $3, $4, $5, $6, $7)`
 
 	var outcode int16
 
@@ -89,6 +92,7 @@ func (ps *portfolioServer) CreateTechnology(ctx context.Context, req *manager.Te
 		req.GetImageUrl(),
 		req.GetFallbackImageUrl(),
 		req.GetCategory(),
+		req.GetVisibility(),
 	).Scan(&outcode)
 	if err != nil {
 		slog.LogAttrs(ctx, slog.LevelError, "error querying database",
@@ -109,7 +113,7 @@ func (ps *portfolioServer) CreateTechnology(ctx context.Context, req *manager.Te
 }
 
 func (ps *portfolioServer) UpdateTechnology(ctx context.Context, req *manager.TechnologyUpdateRequest) (*manager.SimpleResponse, error) {
-	query := `select outcode from portfolio.edit_technology($1, $2, $3, $4, $5, $6)`
+	query := `select outcode from portfolio.edit_technology($1, $2, $3, $4, $5, $6, $7)`
 
 	var outcode int16
 
@@ -120,6 +124,7 @@ func (ps *portfolioServer) UpdateTechnology(ctx context.Context, req *manager.Te
 		req.GetImageUrl(),
 		req.GetFallbackImageUrl(),
 		req.GetCategory(),
+		req.GetVisibility(),
 	).Scan(&outcode)
 	if err != nil {
 		slog.LogAttrs(ctx, slog.LevelError, "error querying database",

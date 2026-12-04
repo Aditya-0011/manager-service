@@ -39,6 +39,7 @@ This section outlines the capabilities of the manager service.
 - **High-performance API**: Concurrent gRPC server built with modern Go.
 - **Automated validation**: Real-time payload validation via a gRPC unary interceptor to reject invalid requests early.
 - **Relational integrity**: Uses PostgreSQL stored procedures to safely handle complex writes, cascading deletions, and relational upserts.
+- **Technology category and visibility**: Each technology stores a `category` (what it is: Frontend 1, Backend 2, Data & Messaging 3, Language 4, DevOps & Tooling 5, APIs & Protocols 8, Cloud & Hosting 9, Other 10) and a `visibility` (where the Portfolio shows it: Shown 1, Academic 2, Hidden 3). The old categories Academics (6) and None (7) are deprecated in the contract; requests with them are rejected, and check constraints keep both columns to the allowed values.
 - **User purge**: `UserDataService.PurgeUser` deletes all of a user's profile, technologies, projects, experiences, positions and messages, and `ListUserIds` feeds the Console orphan report. Both are called only by the gateway.
 - **Graceful shutdown**: Safely drains active connections and closes database pools on OS signals.
 
@@ -71,6 +72,16 @@ done
 ```
 
 The scripts are re-runnable: tables and indexes use `if not exists`, and functions and grants are re-created. `master.sql` creates the `manager_service` role with a placeholder password, so set a real one with `alter role manager_service password '…';`. See [DEPLOYMENT.md](../../DEPLOYMENT.md) for the production steps.
+
+### Tests
+
+`go test ./...` runs the unit tests. The technology stored procedures have integration tests behind the `integration` build tag. They need a disposable PostgreSQL 18 database named `infra` and a superuser connection string, and they drop and re-create the `portfolio` schema:
+
+```bash
+MANAGER_TEST_POSTGRES_URL="postgres://postgres:<password>@127.0.0.1:5432/infra?sslmode=disable" go test -tags integration ./...
+```
+
+Never point them at a real database.
 
 ### Configuration
 
