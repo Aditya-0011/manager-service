@@ -1,7 +1,6 @@
 name: Test Manager Service
 
 on:
-  push:
   workflow_call:
 
 permissions:
