@@ -17,29 +17,11 @@ create table if not exists portfolio.technology (
     fallbackImageUrl varchar(255) not null,
     category smallint not null,
     visibility smallint not null default 1,
-    updatedAt timestamptz not null default now()
+    updatedAt timestamptz not null default now(),
+    constraint technology_category_check check (category in (1, 2, 3, 4, 5, 8, 9, 10)),
+    constraint technology_visibility_check check (visibility in (1, 2, 3))
 );
 create index if not exists idx_technology_userId on portfolio.technology(userId);
-
-alter table portfolio.technology add column if not exists visibility smallint not null default 1;
-
-do $$
-begin
-    if not exists (
-        select 1 from pg_constraint
-        where conrelid = 'portfolio.technology'::regclass and conname = 'technology_category_check'
-    ) then
-        alter table portfolio.technology add constraint technology_category_check check (category in (1, 2, 3, 4, 5, 8, 9, 10));
-    end if;
-
-    if not exists (
-        select 1 from pg_constraint
-        where conrelid = 'portfolio.technology'::regclass and conname = 'technology_visibility_check'
-    ) then
-        alter table portfolio.technology add constraint technology_visibility_check check (visibility in (1, 2, 3));
-    end if;
-end
-$$;
 
 create table if not exists portfolio.technology_project(
     technologyId int not null,

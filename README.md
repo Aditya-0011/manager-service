@@ -2,7 +2,7 @@
 
 A highly relational, strictly-typed Headless CMS built to manage portfolio data.
 
-[![Go Version](https://img.shields.io/badge/Go-%3E%3D1.27.4-00add8?style=flat-square&logo=go)](https://golang.org/)
+[![Go Version](https://img.shields.io/badge/Go-%3E%3D1.27.4-00add8?style=flat-square&logo=go)](https://go.dev/)
 [![gRPC](https://img.shields.io/badge/gRPC-API-244c5a?style=flat-square&logo=grpc)](https://grpc.io/)
 [![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
 
@@ -15,7 +15,7 @@ The manager service operates as the core Headless Portfolio CMS. It models and m
 
 ## Architecture
 
-This section explains the technologies and physical layout of the service.
+This section explains the technologies and physical layout of the manager service.
 
 - **Framework**: Standard library `net` with `google.golang.org/grpc` for the RPC server
 - **Database driver**: Direct PostgreSQL interactions via `jackc/pgx/v5` with custom composite type registration
@@ -25,7 +25,7 @@ This section explains the technologies and physical layout of the service.
 ### Project structure
 
 - `controller/`: gRPC service implementations (`portfolio/`, `user/`, and `userdata/` for the gateway-only purge and orphan listing)
-- `db/`: Database connection setup, pooling, and custom pg type registration
+- `db/`: Database connection setup, pooling, and custom pg type registration, plus the SQL integration tests
 - `internal/`: Internal models and gRPC status errors (interceptors and server setup come from `grpcx` in the contracts module)
 - `sql/`: Schema definitions, stored procedures, and role grants
 - `internal/chatmodels/`: Reads the model list from AI Gateway, so the service needs outbound HTTPS to `ai-gateway.vercel.sh`
@@ -47,7 +47,8 @@ This section outlines the capabilities of the manager service.
 
 - Operates strictly under the `portfolio` schema of the shared `infra` database
 - Connects using the `manager_service` database role, which does **not** have direct `INSERT`, `UPDATE`, or `DELETE` permissions on tables
-- All complex writes are handled safely via strictly defined database functions
+- All writes go through `security definer` database functions that return an `outcode`
+- No foreign keys; the functions check and clean up linked rows
 - Contact messages are grouped per sender: one thread per portfolio owner and email (case-insensitive, stored lower-case), at most 3 messages per thread, enforced atomically by a unique index. The inbox is ordered by the latest message (`updated_at`)
 
 ## Getting started
@@ -62,7 +63,7 @@ This section explains how to run the manager service locally.
 
 ### Database setup
 
-The scripts in `sql/` assume a database named `infra` and need PostgreSQL 18 (they use `uuidv7()`). Create the database, then run the scripts as the database owner in this order:
+The scripts in `sql/` assume a PostgreSQL 18 database named `infra`. Create the database, then run the scripts as the database owner in this order:
 
 ```bash
 createdb infra
@@ -71,17 +72,9 @@ for f in master user message technology project experience; do
 done
 ```
 
-The scripts are re-runnable: tables and indexes use `if not exists`, and functions and grants are re-created. `master.sql` creates the `manager_service` role with a placeholder password, so set a real one with `alter role manager_service password '…';`. See [DEPLOYMENT.md](../../DEPLOYMENT.md) for the production steps.
+They set up a new server. Re-running them is safe (tables and indexes use `if not exists`, and functions and grants are re-created), but it doesn't change existing tables: an existing database is changed only through one-off scripts.
 
-### Tests
-
-`go test ./...` runs the unit tests. The technology stored procedures have integration tests behind the `integration` build tag. They need a disposable PostgreSQL 18 database named `infra` and a superuser connection string, and they drop and re-create the `portfolio` schema:
-
-```bash
-MANAGER_TEST_POSTGRES_URL="postgres://postgres:<password>@127.0.0.1:5432/infra?sslmode=disable" go test -tags integration ./...
-```
-
-Never point them at a real database.
+The `manager_service` role is created with a placeholder password, so set a real one with `alter role manager_service password '…';`.
 
 ### Configuration
 
@@ -112,6 +105,18 @@ go install github.com/air-verse/air@latest
 air
 ```
 
+## Testing
+
+`go test ./...` runs the unit tests. The stored procedures have integration tests in `db/` behind the `integration` build tag. They call the real handlers as the restricted `manager_service` role, so a missing grant fails them too. They need a disposable PostgreSQL 18 database named `infra` and a superuser connection string, and they drop and re-create the `portfolio` schema:
+
+```bash
+MANAGER_TEST_POSTGRES_URL="postgres://postgres:<password>@127.0.0.1:5432/infra?sslmode=disable" go test -tags integration ./...
+```
+
+Never point them at a real database. Without the variable they are skipped.
+
 ## Deployment
 
-The service is containerized and leverages a manually triggered GitHub Actions workflow (`.github/workflows/main.yml`, `workflow_dispatch`) for builds and deployment to a remote VM using Podman. The deploy step pins the VM's SSH host key through the `VM_SSH_FINGERPRINT` repository secret (the SHA256 fingerprint of the VM host key the deploy action receives; see `DEPLOYMENT.md` step 0), next to `VM_IP`, `VM_USER` and `VM_KEY`. The container runs with `--restart always`, so the rootless `podman-restart` user service (with linger enabled, see `DEPLOYMENT.md`) brings it back after a reboot.
+The tests run in GitHub Actions on every push (`.github/workflows/test.yml`), against a fresh PostgreSQL 18. The deploy workflow runs them first and stops if they fail.
+
+The service is containerized and deployed by a manually triggered GitHub Actions workflow (`.github/workflows/main.yml`, `workflow_dispatch`), which builds the image and runs it with Podman on the applications box. The deploy step checks the box's SSH host key against the `VM_SSH_FINGERPRINT` repository secret (the SHA256 fingerprint `ssh-keygen -lf` prints for the box's ECDSA host key, or RSA, then Ed25519, if it has none) and also needs `VM_IP`, `VM_USER`, `VM_KEY` and `PAT_TOKEN`. The container runs with `--restart always`, so the rootless `podman-restart` user service brings it back after a reboot. That needs a one-time setup on the box: `sudo loginctl enable-linger <user>` and `systemctl --user enable --now podman-restart.service`.

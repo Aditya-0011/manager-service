@@ -1,46 +1,17 @@
 //go:build integration
 
-package portfolio
+package db_test
 
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 
+	"manager/controller/portfolio"
 	"manager/internal/faults"
 
 	"github.com/Aditya-0011/common/contracts/go/manager"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func setupTechnology(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	url := os.Getenv("MANAGER_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("MANAGER_TEST_POSTGRES_URL is not set")
-	}
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-
-	if _, err := pool.Exec(ctx, `drop schema if exists portfolio cascade`); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"master", "technology", "technology"} {
-		script, err := os.ReadFile("../../sql/" + name + ".sql")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := pool.Exec(ctx, string(script)); err != nil {
-			t.Fatalf("loading %s.sql: %v", name, err)
-		}
-	}
-	return pool
-}
 
 func listTechnologies(t *testing.T, server manager.PortfolioServiceServer, userID int32) []*manager.Technology {
 	t.Helper()
@@ -52,8 +23,8 @@ func listTechnologies(t *testing.T, server manager.PortfolioServiceServer, userI
 }
 
 func TestTechnologyCategoryAndVisibility(t *testing.T) {
-	pool := setupTechnology(t)
-	server := NewServer(pool)
+	admin, service := setup(t)
+	server := portfolio.NewServer(service)
 	ctx := context.Background()
 
 	_, err := server.CreateTechnology(ctx, &manager.TechnologyCreateRequest{
@@ -116,7 +87,7 @@ func TestTechnologyCategoryAndVisibility(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var code int16
-			err := pool.QueryRow(ctx,
+			err := admin.QueryRow(ctx,
 				`select outcode from portfolio.edit_technology($1, $2, $3, $4, $5, $6, $7)`,
 				-1, 1, "Bad", "https://example.com/a.svg", "https://example.com/a.png", tc.category, tc.visibility,
 			).Scan(&code)
@@ -129,7 +100,7 @@ func TestTechnologyCategoryAndVisibility(t *testing.T) {
 		})
 	}
 
-	if _, err := pool.Exec(ctx,
+	if _, err := admin.Exec(ctx,
 		`insert into portfolio.technology (userId, name, imageUrl, fallbackImageUrl, category) values (3, 'Go', 'https://example.com/go.svg', 'https://example.com/go.png', 4)`,
 	); err != nil {
 		t.Fatal(err)
@@ -139,7 +110,7 @@ func TestTechnologyCategoryAndVisibility(t *testing.T) {
 	}
 
 	var constraints int
-	if err := pool.QueryRow(ctx,
+	if err := admin.QueryRow(ctx,
 		`select count(*) from pg_constraint where conrelid = 'portfolio.technology'::regclass and conname in ('technology_category_check', 'technology_visibility_check')`,
 	).Scan(&constraints); err != nil {
 		t.Fatal(err)
